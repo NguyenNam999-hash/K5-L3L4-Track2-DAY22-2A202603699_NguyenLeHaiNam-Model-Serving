@@ -1,0 +1,37 @@
+{
+ "created": "2026-12-09T02:17:28+0700",
+ "engine": "version: 1.1.1 (build 12977, commit 1579b0254) built with AppleClang 21.0.0.21000401 for Darwin arm64",
+ "machine": {
+  "os": "Darwin 27.0.0",
+  "arch": "arm64",
+  "python": "3.14.7",
+  "chip": "Apple M1 Pro",
+  "ram_gb": 16
+ },
+ "kld_base": "Qwen3-8B-Q8_0 Q8_0-KV (8 chunk x 512 token)",
+ "ctx": 512,
+ "chunks": 8,
+ "rows": [
+  {
+   "model": "Qwen3-8B-Q4_K_M.gguf",
+   "kv": "f16",
+   "mean_kld": 0.012252,
+   "same_top_pct": 91.569,
+   "ppl_ratio": 1.009422
+  },
+  {
+   "model": "Qwen3-8B-Q4_K_M.gguf",
+   "kv": "q8_0",
+   "mean_kld": 0.012378,
+   "same_top_pct": 91.422,
+   "ppl_ratio": 1.008607
+  },
+  {
+   "model": "Qwen3-8B-Q8_0.gguf",
+   "kv": "q8_0",
+   "mean_kld": 0.0,
+   "same_top_pct": 100.0,
+   "ppl_ratio": 1.0
+  }
+ ]
+}

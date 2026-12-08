@@ -1,0 +1,85 @@
+{
+ "created": "2026-12-09T02:14:51+0700",
+ "engine": "version: 1.1.1 (build 12977, commit 1579b0254) built with AppleClang 21.0.0.21000401 for Darwin arm64",
+ "machine": {
+  "os": "Darwin 27.0.0",
+  "arch": "arm64",
+  "python": "3.14.7",
+  "chip": "Apple M1 Pro",
+  "ram_gb": 16
+ },
+ "assumed_usd_per_hour": [
+  0.1,
+  0.3,
+  0.6
+ ],
+ "tokens_per_request": 3064,
+ "rows": [
+  {
+   "source": "sweep",
+   "np": 1,
+   "knee_rate": 0.1,
+   "tokens_per_s": 306.4,
+   "usd_per_1m": {
+    "0.10": 0.091,
+    "0.30": 0.272,
+    "0.60": 0.544
+   }
+  },
+  {
+   "source": "sweep",
+   "np": 2,
+   "knee_rate": 0.1,
+   "tokens_per_s": 306.4,
+   "usd_per_1m": {
+    "0.10": 0.091,
+    "0.30": 0.272,
+    "0.60": 0.544
+   }
+  },
+  {
+   "source": "sweep",
+   "np": 4,
+   "knee_rate": 0.1,
+   "tokens_per_s": 306.4,
+   "usd_per_1m": {
+    "0.10": 0.091,
+    "0.30": 0.272,
+    "0.60": 0.544
+   }
+  },
+  {
+   "source": "np4-8-kvq8",
+   "np": 4,
+   "knee_rate": 0.25,
+   "tokens_per_s": 766.0,
+   "usd_per_1m": {
+    "0.10": 0.036,
+    "0.30": 0.109,
+    "0.60": 0.218
+   }
+  },
+  {
+   "source": "np4-8-kvq8",
+   "np": 8,
+   "knee_rate": 0.25,
+   "tokens_per_s": 766.0,
+   "usd_per_1m": {
+    "0.10": 0.036,
+    "0.30": 0.109,
+    "0.60": 0.218
+   }
+  },
+  {
+   "source": "np8",
+   "np": 8,
+   "knee_rate": 0.1,
+   "tokens_per_s": 306.4,
+   "usd_per_1m": {
+    "0.10": 0.091,
+    "0.30": 0.272,
+    "0.60": 0.544
+   }
+  }
+ ]
+}

@@ -15,6 +15,8 @@ Dùng llama-server b12977 với **Qwen3-8B-Q4_K_M**, `-np 2`, prompt đặt kh�
 | Knee dưới SLO (req/s) | 0.10 | `results/sweep.json` |
 | SLO đã ghi trước khi đo | TTFT p95 ≤ 2 s · ITL ≤ 100 ms | |
 
+Nếu được phép bật KV q8_0 (`-ctk q8_0 -ctv q8_0`), knee lên **0,25** req/s ở `-np 4` trong khi KLD gần như không đổi (xem mục Tuỳ chọn) — nên đo lại và cân nhắc trước khi ship.
+
 ## 1 · KV calculator
 
 bytes/token = 2 (K và V) × layers × kv_heads × head_dim × 2 byte (f16). Qwen3-0.6B và 1.7B: 114.688 B (28 × 8 × 128); 4B và 8B: 147.456 B (36 × 8 × 128); 14B: 163.840 B (40 × 8 × 128). Ở `-c 4096`, Qwen3-8B cần 576,00 MiB; llama-server báo **576,0 MiB** với KV f16 và **306,0 MiB** với `-ctk q8_0 -ctv q8_0` (tính 306,00 MiB). Lệch **0,00 %** ở cả hai: Qwen3 là GQA thuần, không sliding window, không layer tuyến tính, nên công thức khớp tuyệt đối với số server cấp phát. KV q8_0 tiết kiệm 47 % (17/32 byte mỗi giá trị do block scale), đủ chỗ cho thêm slot nếu cần.
@@ -59,6 +61,47 @@ Ladder tự chọn (0,5–3 × tốc độ một request chạy một mình ≈ 
 Knee (rate cao nhất còn dưới SLO): `-np 1` **0,10**, `-np 2` **0,10**, `-np 4` **0,10** req/s. Thêm slot **không** đẩy được knee lên, đúng như máy 0,6B của GV: mỗi request một mình đã mất 1,80 s (1,47 s decode 32 token + 0,37 s TTFT), nên với TTFT p95 ≤ 2 s gần như không còn chỗ cho hàng chờ, và khi hai slot chạy song song thì ITL tăng 46 → 86 ms, tức mỗi request lâu gấp đôi — số request xong mỗi giây gần như đứng yên (goodput max 0,219 / 0,127 / 0,104 req/s). Giá của việc thêm slot là ITL: 46 → 55 → 86 ms. Ở mức 0,10, `-np 2` và `-np 4` chỉ khác `-np 1` ở chỗ p95 TTFT thấp hơn nhiều (0,80 / 0,72 s so với 1,83 s), tức biên an toàn rộng hơn chứ không phải throughput cao hơn.
 
 ![Knee](../results/sweep.svg)
+
+## Tuỳ chọn (không chấm)
+
+**Cửa 2 · needle-in-a-haystack.** Kim "mã đơn hàng LX-7731" giấu ở 60 % độ sâu trong văn bản LogiX lặp lại; độ dài đo bằng tokenizer thật của server (16.491 và 32.850 token). Cả bốn tổ hợp trả đúng mã:
+
+| Bản | prompt token | TTFT | Kết quả |
+|---|---|---|---|
+| Q4_K_M | 16.491 | 113,9 s | LX-7731 |
+| Q4_K_M | 32.850 | 309,2 s | LX-7731 |
+| Q8_0 | 16.491 | 104,9 s | LX-7731 |
+| Q8_0 | 32.850 | 1.162,6 s | LX-7731 |
+
+Q8_0 ở 32k chậm gấp 3,8 lần Q4_K_M cùng độ dài: 8,11 GiB trọng số + 4,6 GiB KV trên 16 GB RAM nên chạm swap. Không bản nào trượt needle, nhưng KLD và 30 task tiếng Việt cũng không phân biệt được hai bản, nên chưa có bằng chứng Q8_0 đáng gấp đôi bộ nhớ.
+
+**KV q8_0 · thêm được bao nhiêu slot.** KV q8_0 tốn 17/32 byte mỗi giá trị = 53 % KV f16. Ở `-c 4096 × -np`: f16 `-np 8` = 4.608 MiB, `-np 16` = 9.216 MiB; q8_0 `-np 8` = 2.448 MiB, `-np 16` = 4.896 MiB. Cả bốn cấu hình khởi động được và server báo đúng số tính; f16 `-np 16` cộng 4,68 GiB trọng số thành 13,9 GB nên chạm swap, còn q8_0 `-np 16` chỉ 9,6 GB.
+
+Sweep lại với `-ctk q8_0 -ctv q8_0` (cùng rate, cùng seed, cùng 20 request/mức):
+
+| -np | KV f16 knee | KV q8_0 knee | p95 @0,25 (q8_0) | ITL p50 @0,25 (q8_0) |
+|---|---|---|---|---|
+| 1 | 0,10 | – | – | – |
+| 2 | 0,10 | – | – | – |
+| 4 | 0,10 | **0,25** | 0,54 s | 80 ms |
+| 8 | 0,10 | **0,25** | 0,88 s | 85 ms |
+
+KV q8_0 nâng knee 2,5 lần (0,10 → 0,25 req/s) và vẫn giữ ITL dưới SLO 100 ms. Cửa 1 gần như không đổi: KLD 0,012378 so với 0,012252 khi KV f16; same-top 91,42 % so với 91,57 %; base logits được tính lại bằng chính KV q8_0 để không trộn hai thay đổi, và Q8_0 tự so với mình ra KLD 0 tuyệt đối. Trên máy này KV q8_0 tốt hơn mặc định f16: cùng chất lượng, gấp đôi slot, knee 2,5 lần.
+
+**-np 8 (KV f16).** Knee vẫn 0,10 req/s; từ 0,15 trở lên p95 nhảy lên 9,61 s và ITL 87 ms. Tám slot chỉ chia sức tính của một GPU cho nhiều request hơn, không xong thêm request nào mỗi giây.
+
+**Prefix unique (không cache).** Mỗi request một tiền tố khác nhau: một request một mình TTFT 14,87 s; p95 42,77 s ở 0,02 req/s và 45,46 s ở 0,04 → knee dưới 0,02 req/s. Cùng máy, cùng prompt, chỉ bỏ khả năng tái dùng prefix: knee rơi từ 0,10 xuống dưới 0,02, tức prefix cache đáng ít nhất 5 lần throughput.
+
+**Burstiness 0,5 (`-np 2`).** Tải dồn: p50 0,51 s nhưng p95 3,29 s ở 0,10 req/s (Poisson cùng mức: 0,80 s), goodput 0,089 req/s; knee dưới 0,10. Hàng chờ ngắn lúc bình thường không cứu được đuôi khi request đến thành cụm.
+
+**$/1M token tại knee.** Giả định thuê máy 0,10 / 0,30 / 0,60 $/h; mỗi request 3.032 token prompt + 32 token output = 3.064 token:
+
+| Cấu hình | knee req/s | token/s | $/1M @0,10 $/h | @0,30 $/h | @0,60 $/h |
+|---|---|---|---|---|---|
+| f16, -np 1/2/4 | 0,10 | 306 | 0,091 | 0,272 | 0,544 |
+| q8_0 KV, -np 4 | 0,25 | 766 | 0,036 | 0,109 | 0,218 |
+
+Số đầy đủ và log: `results/optional/` (`needle.json`, `slots.json`, `np8.json`, `np4-8-kvq8.json`, `prefix-unique.json`, `burst05.json`, `kld-q8kv.json`, `price.json`).
 
 ## Giới hạn
 
